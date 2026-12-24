@@ -60,6 +60,19 @@ async function main() {
     });
   }
 
+  console.log('Seeding CAPTCHA config...');
+  await prisma.captchaConfig.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      passwordFailureThreshold: 3,
+      otpFailureThreshold: 5,
+      provider: 'none',
+      enabled: false,
+    },
+    update: {},
+  });
+
   console.log('Seed complete 🎉');
   console.log('Demo logins (password: Password123!):');
   for (const u of demoUsers) console.log(`  ${u.email}  (${u.role})`);

@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Prisma, Role, VerificationStatus } from '@prisma/client';
+import { EncryptionService } from '../common/encryption.service';
 
 @Injectable()
 export class UsersService {
@@ -28,6 +29,7 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
+    private encryption: EncryptionService,
   ) {}
 
   /** Public profile: a strict allow-list of safe fields only. */
@@ -54,8 +56,26 @@ export class UsersService {
       },
     });
     if (!user) throw new NotFoundException('User not found');
-    const { passwordHash, twoFactorSecret, ...safe } = user;
-    return safe;
+    const { passwordHash, twoFactorSecret, phone, ...safe } = user;
+    return {
+      ...safe,
+      phone: await this.encryption.decryptOrPassthrough(phone),
+    };
+  }
+
+  /** Public terms status for a user (caller must be authenticated). */
+  async termsStatus(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        acceptedTermsAt: true,
+        acceptedTermsVersion: true,
+        ageVerified: true,
+        dateOfBirth: true,
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
   }
 
   async findMany(filters: {
@@ -149,6 +169,10 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, data: any) {
+    const encryptedPhone = data.phone != null
+      ? await this.encryption.encrypt(data.phone)
+      : undefined;
+
     return this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -159,6 +183,7 @@ export class UsersService {
         avatarUrl: data.avatarUrl,
         measurements: data.measurements,
         publicKey: data.publicKey,
+        phone: encryptedPhone,
         availableForCollab: data.availableForCollab,
         availableUntil: data.availableUntil ? new Date(data.availableUntil) : undefined,
         showProfileViews: data.showProfileViews,
@@ -167,6 +192,7 @@ export class UsersService {
         id: true, email: true, name: true, role: true, location: true,
         avatarUrl: true, bio: true, rate: true, isVerified: true, measurements: true,
         publicKey: true,
+        phone: true,
         availableForCollab: true,
         availableUntil: true,
         showProfileViews: true,

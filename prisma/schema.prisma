@@ -87,6 +87,16 @@ model User {
   loginOtpChannel  LoginChannel  @default(EMAIL)
   loginChallenges  LoginChallenge[]
 
+  // ── Age gating & legal compliance (POPIA / age 18+) ─────────────────
+  dateOfBirth      DateTime?
+  ageVerified      Boolean       @default(false)
+  acceptedTermsAt  DateTime?
+  acceptedTermsVersion String?
+
+  // Pending email change (requires verification before applying).
+  newEmail         String?
+  newEmailToken    String?
+  newEmailExpiresAt DateTime?
 
   // Public key for E2EE chat (curve P-256 SPKI, base64). Public by design.
   publicKey String?
@@ -664,4 +674,106 @@ model LoginChallenge {
 
   @@index([userId])
   @@map("login_challenges")
+}
+
+// ── Admin audit log (POPIA / compliance: trace every admin action) ─────
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id])
+  targetId    String?
+  targetUser  User?    @relation("AuditTarget", fields: [targetId], references: [id])
+  action      String   // ban | unban | delete_post | adjust_balance | resolve_report | create_admin
+  reason      String?
+  metadata    Json?    @default("{}")
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+// ── 2FA recovery codes (one-time use, for account recovery) ────────────
+model RecoveryCode {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash    String   // bcrypt hash of the recovery code
+  usedAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+// ── OTP failure tracking (escalating lockout per user) ───────────────────
+model OtpFailure {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  failures    Int      @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId])
+  @@index([userId])
+  @@map("otp_failures")
+}
+
+// ── Login attempt audit (brute force detection + forensic trail) ─────────
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  userId      String?      // null when email not found
+  email       String     // the attempted email (lowercase)
+  success     Boolean
+  failureReason String?  // invalid_password | invalid_otp | locked | captcha_required | etc.
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([email])
+  @@index([createdAt])
+  @@index([success])
+  @@map("login_attempts")
+}
+
+// ── Device sessions (concurrent session + device fingerprint tracking) ────
+model DeviceSession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String @unique
+  replacedBy  String?   // hash of the new token that replaced this one (rotation chain)
+  deviceFingerprint String? // hash of UA + IP + other client attributes
+  ip          String?
+  userAgent   String?
+  lastUsedAt  DateTime @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([refreshTokenHash])
+  @@map("device_sessions")
+}
+
+// ── CAPTCHA configuration (per-account trigger thresholds) ────────────────
+model CaptchaConfig {
+  id          String   @id @default(cuid())
+  // After N failed password attempts, require CAPTCHA
+  passwordFailureThreshold Int @default(3)
+  // After N failed OTP attempts, require CAPTCHA
+  otpFailureThreshold      Int @default(5)
+  // reCAPTCHA / hCaptcha / Cloudflare Turnstile site key
+  siteKey                  String?
+  secretKey                String?
+  provider                 String @default("none") // none | recaptcha | hcaptcha | turnstile
+  enabled                  Boolean @default(false)
+  updatedAt                DateTime @updatedAt
+
+  @@map("captcha_configs")
 }

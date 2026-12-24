@@ -29,9 +29,18 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { SocialModule } from './social/social.module';
 import { AiModule } from './ai/ai.module';
+import { TermsModule } from './terms/terms.module';
+import { TermsGuard } from './common/terms.guard';
+import { AuditModule } from './audit/audit.module';
+import { CaptchaModule } from './captcha/captcha.module';
+import { RedisService } from './common/redis.service';
 import { RequestContextMiddleware } from './common/request-context.middleware';
 import { SecurityHeadersMiddleware } from './common/security-headers.middleware';
 import { RateLimitMiddleware } from './common/rate-limit.middleware';
+import { ApiVersionMiddleware } from './common/api-version.middleware';
+import { InputSanitizationMiddleware } from './common/input-sanitization.middleware';
+import { WebhookSecurityService } from './common/webhook-security.service';
+import { DataExportController } from './users/data-export.controller';
 
 @Module({
   imports: [
@@ -67,14 +76,24 @@ import { RateLimitMiddleware } from './common/rate-limit.middleware';
     ModerationModule,
     SocialModule,
     AiModule,
+    TermsModule,
+    AuditModule,
+    CaptchaModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, RedisService],
+  controllers: [AppController, DataExportController],
+  providers: [AppService, WebhookSecurityService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
-      .apply(RequestContextMiddleware, SecurityHeadersMiddleware, RateLimitMiddleware)
+      .apply(
+        RequestContextMiddleware,
+        SecurityHeadersMiddleware,
+        ApiVersionMiddleware,
+        InputSanitizationMiddleware,
+        RateLimitMiddleware,
+      )
       .forRoutes('*');
   }
 }

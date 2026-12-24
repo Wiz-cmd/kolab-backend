@@ -5,6 +5,7 @@ import {
   ConnectedSocket,
   WebSocketServer,
   OnGatewayConnection,
+  OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -14,6 +15,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ChatService } from './chat.service';
 import { jwtSecret } from '../auth/jwt-secret';
 import { corsOriginOption } from '../common/cors-origins';
+import { RedisService } from '../common/redis.service';
+import { createAdapter } from '@socket.io/redis-adapter';
+import { createClient } from 'redis';
+
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
 
 interface JwtUser {
   sub: string;
@@ -28,20 +37,57 @@ interface JwtUser {
   pingInterval: 25_000,
   pingTimeout: 20_000,
 })
-export class ChatGateway implements OnGatewayConnection {
+export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
   private readonly signingSecret: string;
+  private readonly msgBuckets = new Map<string, RateBucket>();
 
   constructor(
     private chat: ChatService,
     private prisma: PrismaService,
     private jwt: JwtService,
     config: ConfigService,
+    private redisService: RedisService,
   ) {
     // Throws in production when JWT_SECRET is missing/weak (see jwt-secret).
     this.signingSecret = jwtSecret(config);
+
+    // Setup Redis adapter for multi-instance chat
+    if (this.redisService.isAvailable()) {
+      const pubClient = createClient({ url: this.config.get('REDIS_URL') });
+      const subClient = pubClient.duplicate();
+      pubClient.connect().catch((e) => this.logger.error(`Redis pub error: ${e.message}`));
+      subClient.connect().catch((e) => this.logger.error(`Redis sub error: ${e.message}`));
+      this.server.adapter(createAdapter(pubClient, subClient));
+    }
+  }
+
+  private readonly logger = new Logger(ChatGateway.name);
+
+  /** Simple per-user rate limiter: 30 messages per minute per user. */
+  private checkMsgRate(userId: string): boolean {
+    const now = Date.now();
+    const bucket = this.msgBuckets.get(userId);
+    if (!bucket || now >= bucket.resetAt) {
+      this.msgBuckets.set(userId, { count: 1, resetAt: now + 60_000 });
+      return true;
+    }
+    bucket.count += 1;
+    if (bucket.count > 30) {
+      return false;
+    }
+    return true;
+  }
+
+  private cleanupMsgBuckets() {
+    const now = Date.now();
+    if (this.msgBuckets.size > 5_000) {
+      for (const [uid, b] of this.msgBuckets) {
+        if (now >= b.resetAt) this.msgBuckets.delete(uid);
+      }
+    }
   }
 
   async handleConnection(client: Socket) {
@@ -63,6 +109,14 @@ export class ChatGateway implements OnGatewayConnection {
     }
   }
 
+  async handleDisconnect(client: Socket) {
+    // Cleanup on disconnect
+    const userId = (client as any).userId;
+    if (userId) {
+      // Optionally track disconnect time
+    }
+  }
+
   @SubscribeMessage('joinDeal')
   async handleJoin(@MessageBody() data: { dealId: string }, @ConnectedSocket() client: Socket) {
     const userId = (client as any).userId;
@@ -79,6 +133,10 @@ export class ChatGateway implements OnGatewayConnection {
     @ConnectedSocket() client: Socket,
   ) {
     const userId = (client as any).userId;
+    if (!this.checkMsgRate(userId)) {
+      client.emit('error', { code: 'RATE_LIMITED', message: 'Too many messages. Slow down.' });
+      return;
+    }
     const message = await this.chat.saveMessage(userId, data.content, data.dealId);
     this.server.to(`deal:${data.dealId}`).emit('newMessage', message);
     return message;

@@ -1,0 +1,81 @@
+# =============================================================================
+# Kolab — Production Docker Compose (Neon external database)
+# =============================================================================
+# Uses Neon for Postgres (external). Only runs the API container locally.
+# Required env vars (set in .env.production):
+#   DATABASE_URL, JWT_SECRET, ENCRYPTION_MASTER_KEY, APP_BASE_URL, CORS_ORIGINS,
+#   PAYFAST_*, OZOW_*, FIREBASE_SERVICE_ACCOUNT, SENTRY_DSN, REDIS_URL (optional)
+#
+# Run:   DATABASE_URL="..." JWT_SECRET="..." docker compose -f docker-compose.prod.yml up --build
+# =============================================================================
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-3000}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required — set your Neon connection string}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-1h}
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required — no wildcards in prod}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      ENABLE_HSTS: ${ENABLE_HSTS:-true}
+      ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:?ENCRYPTION_MASTER_KEY is required}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      # Payments
+      PAYFAST_MERCHANT_ID: ${PAYFAST_MERCHANT_ID:-}
+      PAYFAST_MERCHANT_KEY: ${PAYFAST_MERCHANT_KEY:-}
+      PAYFAST_PASSPHRASE: ${PAYFAST_PASSPHRASE:-}
+      PAYFAST_BASE_URL: ${PAYFAST_BASE_URL:-https://www.payfast.co.za/eng/process}
+      OZOW_MERCHANT_CODE: ${OZOW_MERCHANT_CODE:-}
+      OZOW_SITE_CODE: ${OZOW_SITE_CODE:-}
+      OZOW_PRIVATE_KEY: ${OZOW_PRIVATE_KEY:-}
+      OZOW_TEST: ${OZOW_TEST:-false}
+      OZOW_API_URL: ${OZOW_API_URL:-https://pay.ozow.com}
+      # Push
+      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+      # Observability
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      LOG_STRUCTURED: ${LOG_STRUCTURED:-true}
+      # Jobs
+      JOBS_LIVE: ${JOBS_LIVE:-true}
+    env_file:
+      - .env.production
+    ports:
+      - "${PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - uploads:/app/uploads
+
+volumes:
+  uploads:
+  redisdata:
+

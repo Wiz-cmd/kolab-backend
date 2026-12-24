@@ -12,6 +12,8 @@ import { Role, WithdrawalStatus } from '@prisma/client';
 import { WithdrawalsService } from './withdrawals.service';
 import { Roles } from '../common/roles.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { TermsGuard } from '../common/terms.guard';
+import { EmailVerifiedGuard } from '../common/email-verified.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 
 class RequestWithdrawalDto {
@@ -41,7 +43,7 @@ class FailWithdrawalDto {
 }
 
 @Controller('withdrawals')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
 export class WithdrawalsController {
   constructor(private withdrawals: WithdrawalsService) {}
 

@@ -125,6 +125,12 @@ export class StorageService {
       });
       this.logger.log(`Storage initialised for bucket "${this.bucket}" (S3/R2-compatible).`);
     } else {
+      // In production, require cloud storage; in dev, fall back to local disk.
+      if (this.config.get('NODE_ENV') === 'production') {
+        throw new Error(
+          'S3_BUCKET or CLOUDINARY_URL must be set in production. Local disk storage is not safe for multi-instance deployments.',
+        );
+      }
       this.logger.warn(
         'S3_BUCKET not configured - using LOCAL storage. Set S3_* env vars for production.',
       );

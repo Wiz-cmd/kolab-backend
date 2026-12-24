@@ -15,6 +15,8 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { DealsService } from './deals.service';
 import { Roles } from '../common/roles.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { TermsGuard } from '../common/terms.guard';
+import { EmailVerifiedGuard } from '../common/email-verified.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CreateDealDto, RefundDealDto, UpdateDealStatusDto } from './dto/deals.dto';
@@ -22,7 +24,7 @@ import { CreateDealDto, RefundDealDto, UpdateDealStatusDto } from './dto/deals.d
 @ApiTags('deals')
 @ApiBearerAuth()
 @Controller('deals')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
 export class DealsController {
   constructor(private dealsService: DealsService) {}
 

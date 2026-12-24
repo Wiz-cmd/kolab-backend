@@ -6,6 +6,8 @@ import { AppLogger } from './logger.service';
 import { MetricsController } from './metrics.controller';
 import { SentryService } from './sentry.service';
 import { CacheService } from './cache.service';
+import { EncryptionService } from './encryption.service';
+import { WebhookSecurityService } from './webhook-security.service';
 
 /**
  * Global cross-cutting infrastructure:
@@ -15,6 +17,8 @@ import { CacheService } from './cache.service';
  * - optional Sentry error capture (SentryService)
  * - a lightweight /metrics endpoint for ops
  * - a process-local TTL cache for hot read paths (CacheService)
+ * - field-level encryption for sensitive data at rest (EncryptionService)
+ * - webhook HMAC signature verification (WebhookSecurityService)
  */
 @Global()
 @Module({
@@ -25,7 +29,15 @@ import { CacheService } from './cache.service';
     AppLogger,
     SentryService,
     CacheService,
+    EncryptionService,
+    WebhookSecurityService,
   ],
-  exports: [AppLogger, SentryService, CacheService],
+  exports: [
+    AppLogger,
+    SentryService,
+    CacheService,
+    EncryptionService,
+    WebhookSecurityService,
+  ],
 })
 export class CommonModule {}

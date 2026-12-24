@@ -1,14 +1,59 @@
-import { Controller, Get, Res } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Controller, Get, Res, Inject, OnModuleInit } from '@nestjs/common';
 import type { Response } from 'express';
 import { PrismaService } from './prisma/prisma.service';
+import { ConfigService } from '@nestjs/config';
+import { EncryptionService } from './common/encryption.service';
+import { RedisService } from './common/redis.service';
 
 @Controller()
-export class AppController {
+export class AppController implements OnModuleInit {
+  private startupErrors: string[] = [];
+
   constructor(
     private config: ConfigService,
     private prisma: PrismaService,
+    private encryption: EncryptionService,
+    private redis: RedisService,
   ) {}
+
+  onModuleInit() {
+    // Validate required environment variables on startup
+    const required = [
+      'DATABASE_URL',
+      'JWT_SECRET',
+      'ENCRYPTION_MASTER_KEY',
+      'APP_BASE_URL',
+      'CORS_ORIGINS',
+    ];
+    for (const key of required) {
+      if (!this.config.get(key)) {
+        this.startupErrors.push(`Missing required env var: ${key}`);
+      }
+    }
+
+    // Validate CORS is not wildcard in production
+    if (this.config.get('NODE_ENV') === 'production') {
+      const cors = this.config.get('CORS_ORIGINS');
+      if (cors === '*') {
+        this.startupErrors.push('CORS_ORIGINS cannot be "*" in production');
+      }
+      if (this.config.get('SWAGGER_ENABLED') === 'true') {
+        this.startupErrors.push('SWAGGER_ENABLED must be false in production');
+      }
+      if (!this.config.get('ENCRYPTION_MASTER_KEY')) {
+        this.startupErrors.push('ENCRYPTION_MASTER_KEY is required in production');
+      }
+    }
+
+    if (this.startupErrors.length > 0) {
+      console.error('FATAL: Startup validation failed:');
+      this.startupErrors.forEach((e) => console.error(`  - ${e}`));
+      // In production, exit so the orchestrator can restart
+      if (this.config.get('NODE_ENV') === 'production') {
+        process.exit(1);
+      }
+    }
+  }
 
   @Get()
   root() {
@@ -43,11 +88,16 @@ export class AppController {
       db = 'down';
     }
 
-    const healthy = db === 'up';
+    const encryptionReady = this.encryption.isReady();
+    const redisReady = this.redis.isAvailable();
+
+    const healthy = db === 'up' && encryptionReady;
     res.status(healthy ? 200 : 503);
     return {
       status: healthy ? 'ok' : 'degraded',
       db,
+      encryption: encryptionReady ? 'ok' : 'unavailable',
+      redis: redisReady ? 'ok' : 'unavailable',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
     };

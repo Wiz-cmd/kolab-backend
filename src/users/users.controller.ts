@@ -11,9 +11,11 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { IsOptional, IsString, IsUrl, MinLength, IsBoolean, IsDateString } from 'class-validator';
+import { IsOptional, IsString, IsUrl, MinLength, IsBoolean, IsDateString, Matches } from 'class-validator';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { TermsGuard } from '../common/terms.guard';
+import { EmailVerifiedGuard } from '../common/email-verified.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -59,6 +61,11 @@ class UpdateProfileDto {
   @IsOptional()
   @IsBoolean()
   showProfileViews?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[0-9\s\-()]{7,20}$/)
+  phone?: string;
 }
 
 class PortfolioItemDto {
@@ -91,6 +98,12 @@ export class UsersController {
     return this.usersService.findMe(id);
   }
 
+  @Get('me/terms')
+  @UseGuards(JwtAuthGuard)
+  termsStatus(@CurrentUser('id') id: string) {
+    return this.usersService.termsStatus(id);
+  }
+
   /** Creators with momentum in a city — used for "Rising in your city". */
   @Get('rising')
   rising(@Query('city') city?: string, @Query('take') take?: string) {
@@ -103,7 +116,7 @@ export class UsersController {
   }
 
   @Patch('me')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
   updateMe(@CurrentUser('id') id: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(id, dto);
   }

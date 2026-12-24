@@ -16,6 +16,8 @@ import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'cla
 import { PostsService } from './posts.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { TermsGuard } from '../common/terms.guard';
+import { EmailVerifiedGuard } from '../common/email-verified.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -69,7 +71,7 @@ export class PostsController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
   create(@CurrentUser('id') userId: string, @Body() dto: CreatePostDto) {
     return this.postsService.create(userId, dto);
   }

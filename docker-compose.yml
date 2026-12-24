@@ -1,6 +1,6 @@
 version: "3.9"
 
-# One-command local/prod stack: API + Postgres.
+# One-command local/prod stack: API + Postgres + Redis.
 #   docker compose up --build
 # The API applies migrations on start via the prisma-migrate job below.
 
@@ -22,6 +22,20 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   migrate:
     image: node:20-alpine
     working_dir: /app
@@ -30,8 +44,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-kolab}:${POSTGRES_PASSWORD:-kolab}@db:5432/${POSTGRES_DB:-kolab}?schema=public
+      REDIS_URL: redis://redis:6379
     command: sh -c "npm ci && npx prisma generate && npx prisma migrate deploy && echo 'migrations applied'"
 
   api:
@@ -39,6 +56,8 @@ services:
     restart: unless-stopped
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       NODE_ENV: ${NODE_ENV:-production}
@@ -55,6 +74,8 @@ services:
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       # HSTS only when TLS is terminated in front of the app.
       ENABLE_HSTS: ${ENABLE_HSTS:-true}
+      # Redis for distributed rate limiting and chat
+      REDIS_URL: redis://redis:6379
       # Bring in the rest of your .env vars automatically
       # (S3_*, SMTP_*, PAYFAST_*, OZOW_*, FIREBASE_*, SENTRY_*, etc.)
     env_file:
@@ -73,3 +94,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  redisdata:

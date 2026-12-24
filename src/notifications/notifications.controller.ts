@@ -11,6 +11,8 @@ import {
 import { IsIn, IsString } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { TermsGuard } from '../common/terms.guard';
+import { EmailVerifiedGuard } from '../common/email-verified.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { NotificationsService } from './notifications.service';
 
@@ -23,7 +25,7 @@ class RegisterDeviceDto {
 }
 
 @Controller('notifications')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
 export class NotificationsController {
   constructor(
     private notifications: NotificationsService,

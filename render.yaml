@@ -1,17 +1,33 @@
-# Render Blueprint for the Kolab API.
+# =============================================================================
+# Kolab — Render Blueprint (Neon external database)
+# =============================================================================
+# Deploy: Render dashboard -> New + -> Blueprint -> connect repository.
 #
-# IMPORTANT: this blueprint intentionally does NOT provision a Render database.
-# Render's free Postgres expires after ~30 days, which caused the Oct 2026
-# outage. Use a permanently-free Postgres (Neon) instead and paste its
-# connection string into DATABASE_URL in the Render dashboard.
+# IMPORTANT: This blueprint does NOT provision a Render database. Render's
+# free Postgres expires after ~30 days. Use Neon (permanent free tier) instead.
 #
-# Deploy: Render dashboard -> New + -> Blueprint -> connect Wiz-cmd/kolab-backend.
+# Set these in the Render dashboard -> Environment before first deploy:
+#   DATABASE_URL       Neon pooled connection string
+#   JWT_SECRET         openssl rand -hex 64
+#   ENCRYPTION_MASTER_KEY  openssl rand -base64 48
+#   CORS_ORIGINS       https://app.kolab.co.za
+#   APP_BASE_URL       https://api.kolab-co-za.onrender.com
+#   SWAGGER_ENABLED    false
+#   ENABLE_HSTS        true
+#   JOBS_LIVE          true
+#   CAPTCHA_PROVIDER   recaptcha (or none)
+#   CAPTCHA_SITE_KEY   ...
+#   CAPTCHA_SECRET_KEY ...
+#   FIREBASE_SERVICE_ACCOUNT   Firebase service account JSON
+#   PAYFAST_*, OZOW_*  Live payment credentials
+#   SENTRY_DSN         Sentry error tracking
+# =============================================================================
 
 services:
   - type: web
     name: kolab-api
     runtime: docker
-    plan: free
+    plan: starter
     region: ohio
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
@@ -19,19 +35,14 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      # Must match the actual service hostname (kolab-api-7r6i), otherwise
-      # PayFast return URLs and password-reset links point at the wrong host.
+      - key: PORT
+        value: 3000
       - key: APP_BASE_URL
-        value: https://kolab-api-7r6i.onrender.com
-      # Native clients do not need CORS. Add any real web origins here,
-      # comma-separated — never use "*" in production.
+        sync: false
       - key: CORS_ORIGINS
-        value: https://kolab-api-7r6i.onrender.com
+        sync: false
       - key: JWT_ACCESS_EXPIRES_IN
         value: 1h
-      - key: JWT_EXPIRES_IN
-        value: 1h
-      # Keep the API surface closed in production.
       - key: SWAGGER_ENABLED
         value: "false"
       - key: TRUST_PROXY
@@ -39,51 +50,64 @@ services:
       - key: LOG_STRUCTURED
         value: "true"
       - key: IMAGE_PROCESSING
-        value: "false"
+        value: "true"
       - key: UPLOAD_DIR
         value: /tmp/kolab-uploads
       - key: ENABLE_HSTS
         value: "true"
       - key: MAIL_DEV_RETURN_TOKENS
         value: "false"
-      # Cloudinary free media storage (no card). Set in the Render dashboard.
-      - key: CLOUDINARY_URL
-        sync: false
-      # Social login OAuth clients. Set the pairs you want enabled in the
-      # dashboard; unconfigured providers are hidden in the app automatically.
-      - key: SOCIAL_REDIRECT_URL
-        value: kolab://auth/callback
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: INSTAGRAM_CLIENT_ID
-        sync: false
-      - key: INSTAGRAM_CLIENT_SECRET
-        sync: false
-      - key: X_CLIENT_ID
-        sync: false
-      - key: X_CLIENT_SECRET
-        sync: false
-      # SMS login codes (optional). Email codes use the SMTP settings.
-      - key: SMS_DRIVER
-        value: log
-      - key: SMS_TWILIO_ACCOUNT_SID
-        sync: false
-      - key: SMS_TWILIO_AUTH_TOKEN
-        sync: false
-      - key: SMS_FROM_NUMBER
+      - key: JOBS_LIVE
+        value: "true"
+      - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      # Set this in the Render dashboard (Environment tab) to your Neon
-      # connection string. sync:false keeps Render from overwriting it.
-      - key: DATABASE_URL
+      - key: ENCRYPTION_MASTER_KEY
         sync: false
-      # Optional: free AI via GitHub Models. Set in the dashboard.
+      - key: REDIS_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
+      - key: PAYFAST_MERCHANT_ID
+        sync: false
+      - key: PAYFAST_MERCHANT_KEY
+        sync: false
+      - key: PAYFAST_PASSPHRASE
+        sync: false
+      - key: PAYFAST_BASE_URL
+        value: https://www.payfast.co.za/eng/process
+      - key: OZOW_MERCHANT_CODE
+        sync: false
+      - key: OZOW_SITE_CODE
+        sync: false
+      - key: OZOW_PRIVATE_KEY
+        sync: false
+      - key: OZOW_TEST
+        value: "false"
+      - key: OZOW_API_URL
+        value: https://pay.ozow.com
+      - key: CAPTCHA_PROVIDER
+        sync: false
+      - key: CAPTCHA_SITE_KEY
+        sync: false
+      - key: CAPTCHA_SECRET_KEY
+        sync: false
       - key: GITHUB_MODELS_TOKEN
         sync: false
       - key: AI_BASE_URL
         value: https://models.github.ai/inference
       - key: AI_MODEL
         value: openai/gpt-4o-mini
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false

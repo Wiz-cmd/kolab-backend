@@ -1,0 +1,27 @@
+[Unit]
+Description=Kolab API Backend
+After=network.target
+
+[Service]
+Type=simple
+User=kolab
+WorkingDirectory=/opt/kolab
+EnvironmentFile=/opt/kolab/.env.production
+ExecStartPre=/usr/bin/npm ci --omit=dev
+ExecStartPre=/usr/bin/npx prisma generate
+ExecStartPre=/usr/bin/npx prisma migrate deploy
+ExecStart=/usr/bin/node dist/src/main.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/kolab/uploads /opt/kolab/backups
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

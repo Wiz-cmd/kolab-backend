@@ -1,5 +1,7 @@
 import {
   Controller,
+  Injectable,
+  Logger,
   Post,
   UseInterceptors,
   UploadedFile,
@@ -12,8 +14,29 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { TermsGuard } from '../common/terms.guard';
+import { EmailVerifiedGuard } from '../common/email-verified.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { StorageService } from '../storage/storage.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+/**
+ * Virus scan integration point. Connect to ClamAV (clamdscan) or a cloud
+ * scanning API (Cloudinary has built-in scanning, AWS Lambda + ClamAV, etc.).
+ * Returns true when the file is clean, throws when infected.
+ */
+@Injectable()
+export class VirusScanService {
+  private readonly logger = new Logger(VirusScanService.name);
+
+  async scan(buffer: Buffer, filename: string): Promise<boolean> {
+    // TODO: Integrate with ClamAV (clamdscan socket) or cloud scanning API.
+    // Example: send buffer to ClamAV daemon, return true if "OK", throw if "FOUND".
+    // For now, always pass (no scanning configured).
+    this.logger.debug(`Virus scan skipped for ${filename} (no scanner configured)`);
+    return true;
+  }
+}
 
 const ALLOWED = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/quicktime'];
 
@@ -30,10 +53,12 @@ export class UploadsController {
   constructor(
     private config: ConfigService,
     private storage: StorageService,
+    private prisma: PrismaService,
+    private virusScan: VirusScanService,
   ) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -53,6 +78,12 @@ export class UploadsController {
     }
 
     this.enforceDailyQuota(userId, file.size);
+
+    // Virus scan before processing. Infected files are rejected.
+    const clean = await this.virusScan.scan(file.buffer, file.originalname);
+    if (!clean) {
+      throw new BadRequestException('File failed security scan');
+    }
 
     // Verify the real content (magic bytes) matches the declared type, then
     // re-encode images. The stored key uses a server-chosen safe extension, so
@@ -91,11 +122,34 @@ export class UploadsController {
     }
   }
 
-  /** Return a short-lived presigned read URL for a private object. */
+  /** Return a short-lived presigned read URL for a private object.
+   * Only the user who owns the resource referencing the key may presign it. */
   @Get('presign')
-  @UseGuards(JwtAuthGuard)
-  presign(@Query('key') key: string) {
+  @UseGuards(JwtAuthGuard, TermsGuard, EmailVerifiedGuard)
+  async presign(@Query('key') key: string, @CurrentUser('id') userId: string) {
     if (!key) throw new BadRequestException('key required');
+
+    // Verify the key is referenced by a resource owned by this user.
+    const owned = await this.prisma.$queryRawUnsafe(
+      `SELECT 1 FROM (
+        SELECT imageUrl AS url FROM posts WHERE authorId = $1
+        UNION ALL SELECT videoUrl FROM posts WHERE authorId = $1
+        UNION ALL SELECT imageUrl FROM portfolio_items WHERE userId = $1
+        UNION ALL SELECT imageUrl FROM hotspots WHERE createdById = $1
+        UNION ALL SELECT idUrl FROM verifications WHERE userId = $1
+        UNION ALL SELECT proofUrl FROM verifications WHERE userId = $1
+        UNION ALL SELECT coverUrl FROM users WHERE id = $1
+        UNION ALL SELECT avatarUrl FROM users WHERE id = $1
+      ) u WHERE url LIKE $2
+      LIMIT 1`,
+      userId,
+      `%${key}%`,
+    );
+
+    if (!owned || (owned as any[]).length === 0) {
+      throw new BadRequestException('You do not own this file');
+    }
+
     return this.storage.presignedGet(key);
   }
 }

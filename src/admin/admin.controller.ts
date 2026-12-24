@@ -6,6 +6,7 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { IsIn, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
@@ -15,6 +16,7 @@ import { Roles } from '../common/roles.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
+import { Request } from 'express';
 
 export class BanUserDto {
   @IsString()
@@ -48,28 +50,52 @@ export class AdminController {
   constructor(private admin: AdminService) {}
 
   @Post('users/:id/ban')
-  ban(@CurrentUser('id') adminId: string, @Param('id') id: string, @Body() dto: BanUserDto) {
-    return this.admin.banUser(adminId, id, dto.reason);
+  ban(
+    @CurrentUser('id') adminId: string,
+    @Param('id') id: string,
+    @Body() dto: BanUserDto,
+    @Req() req: Request,
+  ) {
+    return this.admin.banUser(adminId, id, dto.reason, req.ip, req.headers['user-agent']);
   }
 
   @Post('users/:id/unban')
-  unban(@Param('id') id: string) {
-    return this.admin.unbanUser(id);
+  unban(
+    @CurrentUser('id') adminId: string,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.admin.unbanUser(adminId, id, req.ip, req.headers['user-agent']);
   }
 
   @Post('posts/:id/delete')
-  deletePost(@Param('id') id: string, @Body() body: { note?: string }) {
-    return this.admin.deletePost(id, body.note);
+  deletePost(
+    @CurrentUser('id') adminId: string,
+    @Param('id') id: string,
+    @Body() body: { note?: string },
+    @Req() req: Request,
+  ) {
+    return this.admin.deletePost(adminId, id, body.note, req.ip, req.headers['user-agent']);
   }
 
   @Post('users/:id/balance')
-  adjustBalance(@Param('id') id: string, @Body() dto: AdjustBalanceDto) {
-    return this.admin.adjustBalance(id, dto.amount, dto.reason);
+  adjustBalance(
+    @CurrentUser('id') adminId: string,
+    @Param('id') id: string,
+    @Body() dto: AdjustBalanceDto,
+    @Req() req: Request,
+  ) {
+    return this.admin.adjustBalance(adminId, id, dto.amount, dto.reason, req.ip, req.headers['user-agent']);
   }
 
   @Patch('reports/:id/resolve')
-  resolveReport(@Param('id') id: string, @Body() dto: ResolveReportDto) {
-    return this.admin.resolveReport(id, dto.resolution, dto.action);
+  resolveReport(
+    @CurrentUser('id') adminId: string,
+    @Param('id') id: string,
+    @Body() dto: ResolveReportDto,
+    @Req() req: Request,
+  ) {
+    return this.admin.resolveReport(adminId, id, dto.resolution, dto.action, req.ip, req.headers['user-agent']);
   }
 
   @Get('disputes')

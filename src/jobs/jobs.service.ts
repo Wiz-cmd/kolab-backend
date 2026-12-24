@@ -93,4 +93,78 @@ export class JobsService implements OnModuleDestroy {
     // Placeholder: real implementation reads a durable outbox and retries with
     // exponential backoff. No-op here to keep the deploy safe.
   }
+
+  /**
+   * Daily at 02:00 SAST: purge expired login challenges, password resets,
+   * email-change tokens, and used recovery codes older than 30 days.
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  async purgeExpiredTokens() {
+    if (this.config.get('JOBS_LIVE') !== 'true') return;
+    this.logger.log('Purging expired tokens and challenges…');
+
+    const now = new Date();
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    try {
+      // Expired login challenges.
+      await this.prisma.loginChallenge.deleteMany({
+        where: { expiresAt: { lt: now } },
+      });
+
+      // Expired password reset tokens.
+      await this.prisma.passwordReset.deleteMany({
+        where: { expiresAt: { lt: now } },
+      });
+
+      // Expired email change tokens.
+      await this.prisma.user.updateMany({
+        where: {
+          newEmailExpiresAt: { lt: now },
+          newEmail: { not: null },
+        },
+        data: {
+          newEmail: null,
+          newEmailToken: null,
+          newEmailExpiresAt: null,
+        },
+      });
+
+      // Used recovery codes older than 30 days.
+      await this.prisma.recoveryCode.deleteMany({
+        where: {
+          usedAt: { not: null, lt: thirtyDaysAgo },
+        },
+      });
+
+      this.logger.log('Token purge complete.');
+    } catch (e: any) {
+      this.logger.warn(`Token purge failed: ${e.message}`);
+    }
+  }
+
+  /**
+   * Weekly on Sunday at 03:00 SAST: archive old notifications (older than 1 year)
+   * by marking them read. Full deletion is opt-in to avoid accidental data loss.
+   */
+  @Cron('0 3 * * 0')
+  async archiveOldNotifications() {
+    if (this.config.get('JOBS_LIVE') !== 'true') return;
+    this.logger.log('Archiving old notifications…');
+
+    const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+
+    try {
+      await this.prisma.notification.updateMany({
+        where: {
+          createdAt: { lt: oneYearAgo },
+          readAt: null,
+        },
+        data: { readAt: new Date() },
+      });
+      this.logger.log('Notification archive complete.');
+    } catch (e: any) {
+      this.logger.warn(`Notification archive failed: ${e.message}`);
+    }
+  }
 }
