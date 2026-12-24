@@ -67,7 +67,7 @@ CREATE TABLE "public"."admin_audit_logs" (
     "targetId" TEXT,
     "action" TEXT NOT NULL,
     "reason" TEXT,
-    "metadata" JSON NOT NULL DEFAULT '{}',
+    "metadata" JSONB NOT NULL DEFAULT '{}',
     "ip" TEXT,
     "userAgent" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

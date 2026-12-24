@@ -130,6 +130,11 @@ model User {
   verifications    Verification[]
   keeps            ContentKeep[]
   notificationRules NotificationRule[]
+  adminAuditLogs   AdminAuditLog[]
+  auditTargets     AdminAuditLog[] @relation("AuditTarget")
+  recoveryCodes    RecoveryCode[]
+  otpFailures      OtpFailure[]
+  deviceSessions   DeviceSession[]
 
   @@index([role])
   @@index([location])
@@ -685,7 +690,7 @@ model AdminAuditLog {
   targetUser  User?    @relation("AuditTarget", fields: [targetId], references: [id])
   action      String   // ban | unban | delete_post | adjust_balance | resolve_report | create_admin
   reason      String?
-  metadata    Json?    @default("{}")
+  metadata    Json     @default("{}")
   ip          String?
   userAgent   String?
   createdAt   DateTime @default(now())
