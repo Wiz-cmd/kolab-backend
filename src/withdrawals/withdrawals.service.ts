@@ -46,20 +46,19 @@ export class WithdrawalsService {
       throw new BadRequestException('Insufficient balance');
     }
 
-    // Reserve funds atomically so we never over-draw.
-    await this.prisma.$transaction(async (tx) => {
-      const locked = await tx.user.findUnique({ where: { id: userId } });
-      if (!locked || locked.balance < amount) {
-        throw new BadRequestException('Insufficient balance');
-      }
-      await tx.user.update({
-        where: { id: userId },
+    // Reserve funds AND create the withdrawal in one atomic transaction so a
+    // failure between the two can never debit a balance without a payout record.
+    const withdrawal = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: { id: userId, balance: { gte: amount } },
         data: { balance: { decrement: amount } },
       });
-    });
-
-    const withdrawal = await this.prisma.withdrawal.create({
-      data: { userId, amount, fee, netAmount, method, details: details as any },
+      if (updated.count !== 1) {
+        throw new BadRequestException('Insufficient balance');
+      }
+      return tx.withdrawal.create({
+        data: { userId, amount, fee, netAmount, method, details: details as any },
+      });
     });
 
     await this.notifications.create({
@@ -79,6 +78,20 @@ export class WithdrawalsService {
     const w = await this.prisma.withdrawal.findUnique({ where: { id: withdrawalId } });
     if (!w) throw new NotFoundException('Withdrawal not found');
     if (w.status !== WithdrawalStatus.PENDING) {
+      throw new BadRequestException('Withdrawal is not pending');
+    }
+
+    // Claim PENDING -> PROCESSING atomically so two admins cannot dispatch
+    // the same payout concurrently.
+    const claimed = await this.prisma.withdrawal.updateMany({
+      where: { id: withdrawalId, status: WithdrawalStatus.PENDING },
+      data: {
+        status: WithdrawalStatus.PROCESSING,
+        adminNote: note || null,
+        processedAt: new Date(),
+      },
+    });
+    if (claimed.count !== 1) {
       throw new BadRequestException('Withdrawal is not pending');
     }
 
@@ -102,12 +115,7 @@ export class WithdrawalsService {
 
     await this.prisma.withdrawal.update({
       where: { id: withdrawalId },
-      data: {
-        status: WithdrawalStatus.PROCESSING,
-        payoutRef,
-        adminNote: note || null,
-        processedAt: new Date(),
-      },
+      data: { payoutRef },
     });
 
     await this.notifications.create({
@@ -129,10 +137,14 @@ export class WithdrawalsService {
     if (w.status !== WithdrawalStatus.PROCESSING) {
       throw new BadRequestException('Withdrawal is not processing');
     }
-    return this.prisma.withdrawal.update({
-      where: { id: withdrawalId },
+    const updated = await this.prisma.withdrawal.updateMany({
+      where: { id: withdrawalId, status: WithdrawalStatus.PROCESSING },
       data: { status: WithdrawalStatus.PAID },
     });
+    if (updated.count !== 1) {
+      throw new BadRequestException('Withdrawal is not processing');
+    }
+    return this.prisma.withdrawal.findUnique({ where: { id: withdrawalId } });
   }
 
   /** Provider failure / admin rejection -> refund reserved funds. */
@@ -147,16 +159,24 @@ export class WithdrawalsService {
       throw new BadRequestException('Withdrawal cannot be failed in its current state');
     }
 
-    await this.prisma.$transaction([
-      this.prisma.withdrawal.update({
-        where: { id: withdrawalId },
+    // Conditional status transition guarantees the reserved funds are refunded
+    // at most once, even under concurrent admin/provider callbacks.
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.withdrawal.updateMany({
+        where: {
+          id: withdrawalId,
+          status: { in: [WithdrawalStatus.PENDING, WithdrawalStatus.PROCESSING] },
+        },
         data: { status: WithdrawalStatus.FAILED, adminNote: reason },
-      }),
-      this.prisma.user.update({
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Withdrawal cannot be failed in its current state');
+      }
+      await tx.user.update({
         where: { id: w.userId },
         data: { balance: { increment: w.amount } },
-      }),
-    ]);
+      });
+    });
 
     await this.notifications.create({
       userId: w.userId,

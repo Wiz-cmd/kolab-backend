@@ -109,5 +109,3 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
-      - key: DATABASE_URL
-        sync: false

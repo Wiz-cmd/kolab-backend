@@ -184,21 +184,26 @@ export class DealsService {
       throw new BadRequestException('Deal must be delivered before release');
     }
 
-    await this.prisma.$transaction([
-      this.prisma.deal.update({
-        where: { id: dealId },
+    // Conditional paymentStatus transition prevents double credit on concurrent
+    // brand/admin release calls.
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.deal.updateMany({
+        where: { id: dealId, paymentStatus: PaymentStatus.HELD_IN_ESCROW },
         data: {
           paymentStatus: PaymentStatus.RELEASED,
           status: DealStatus.COMPLETED,
           completedAt: new Date(),
           amountPaid: deal.amount,
         },
-      }),
-      this.prisma.user.update({
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Funds not in escrow');
+      }
+      await tx.user.update({
         where: { id: deal.creatorId },
         data: { balance: { increment: deal.creatorAmount } },
-      }),
-    ]);
+      });
+    });
 
     await this.notifications.create({
       userId: deal.creatorId,
@@ -220,21 +225,24 @@ export class DealsService {
       throw new BadRequestException('Only funds still held in escrow can be refunded');
     }
 
-    await this.prisma.$transaction([
-      this.prisma.deal.update({
-        where: { id: dealId },
+    await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.deal.updateMany({
+        where: { id: dealId, paymentStatus: PaymentStatus.HELD_IN_ESCROW },
         data: {
           paymentStatus: PaymentStatus.REFUNDED,
           status: DealStatus.CANCELLED,
           deniedReason: reason || 'Refunded by admin',
           completedAt: new Date(),
         },
-      }),
-      this.prisma.user.update({
+      });
+      if (claimed.count !== 1) {
+        throw new BadRequestException('Only funds still held in escrow can be refunded');
+      }
+      await tx.user.update({
         where: { id: deal.brandId },
         data: { balance: { increment: deal.amount } },
-      }),
-    ]);
+      });
+    });
 
     await this.notifications.create({
       userId: deal.brandId,
