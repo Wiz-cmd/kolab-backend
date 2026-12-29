@@ -78,6 +78,11 @@ export class AppController implements OnModuleInit {
    * Readiness probe used by Render. Returns 503 when the database is
    * unreachable so the platform does not mark a broken instance as healthy.
    */
+  @Get('health/ready')
+  async ready(@Res({ passthrough: true }) res: Response) {
+    return this.health(res);
+  }
+
   @Get('health')
   async health(@Res({ passthrough: true }) res: Response) {
     let db = 'down';

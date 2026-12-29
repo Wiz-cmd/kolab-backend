@@ -6,8 +6,9 @@ import {
   WebSocketServer,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
 } from '@nestjs/websockets';
-import { UnauthorizedException } from '@nestjs/common';
+import { Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Server, Socket } from 'socket.io';
@@ -37,10 +38,13 @@ interface JwtUser {
   pingInterval: 25_000,
   pingTimeout: 20_000,
 })
-export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class ChatGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server: Server;
 
+  private readonly logger = new Logger(ChatGateway.name);
   private readonly signingSecret: string;
   private readonly msgBuckets = new Map<string, RateBucket>();
 
@@ -48,23 +52,27 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private chat: ChatService,
     private prisma: PrismaService,
     private jwt: JwtService,
-    config: ConfigService,
+    private config: ConfigService,
     private redisService: RedisService,
   ) {
     // Throws in production when JWT_SECRET is missing/weak (see jwt-secret).
     this.signingSecret = jwtSecret(config);
-
-    // Setup Redis adapter for multi-instance chat
-    if (this.redisService.isAvailable()) {
-      const pubClient = createClient({ url: this.config.get('REDIS_URL') });
-      const subClient = pubClient.duplicate();
-      pubClient.connect().catch((e) => this.logger.error(`Redis pub error: ${e.message}`));
-      subClient.connect().catch((e) => this.logger.error(`Redis sub error: ${e.message}`));
-      this.server.adapter(createAdapter(pubClient, subClient));
-    }
   }
 
-  private readonly logger = new Logger(ChatGateway.name);
+  /** Setup Redis adapter once the Socket.IO server is initialised. */
+  afterInit(server: Server) {
+    if (!this.redisService.isAvailable()) return;
+    const pubClient = createClient({ url: this.config.get('REDIS_URL') });
+    const subClient = pubClient.duplicate();
+    Promise.all([pubClient.connect(), subClient.connect()])
+      .then(() => {
+        if (this.server) {
+          this.server.adapter(createAdapter(pubClient, subClient));
+          this.logger.log('Chat Redis adapter attached');
+        }
+      })
+      .catch((e) => this.logger.error(`Redis pub/sub error: ${e.message}`));
+  }
 
   /** Simple per-user rate limiter: 30 messages per minute per user. */
   private checkMsgRate(userId: string): boolean {

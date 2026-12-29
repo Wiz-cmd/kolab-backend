@@ -29,7 +29,8 @@ export class InputSanitizationMiddleware implements NestMiddleware {
     const contentType = req.headers['content-type'] || '';
 
     // Only sanitize JSON and form bodies
-    if (!this.sanitizableTypes.some((ct) => contentType.includes(ct))) {
+    const baseType = contentType.split(';')[0].trim().toLowerCase();
+    if (!this.sanitizableTypes.has(baseType)) {
       return next();
     }
 

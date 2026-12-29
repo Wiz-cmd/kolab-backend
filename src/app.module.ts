@@ -80,9 +80,8 @@ import { DataExportController } from './users/data-export.controller';
     AuditModule,
     CaptchaModule,
   ],
-  providers: [AppService, RedisService],
+  providers: [AppService, RedisService, WebhookSecurityService],
   controllers: [AppController, DataExportController],
-  providers: [AppService, WebhookSecurityService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

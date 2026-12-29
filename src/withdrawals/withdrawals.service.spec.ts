@@ -27,6 +27,7 @@ describe('WithdrawalsService', () => {
         findUnique: jest.fn(),
         findMany: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       $transaction: jest.fn((input: any) =>
         typeof input === 'function'
@@ -139,14 +140,13 @@ describe('WithdrawalsService', () => {
   });
 
   it('marks a PROCESSING withdrawal as paid', async () => {
-    prisma.withdrawal.findUnique.mockResolvedValue({
-      id: 'w1',
-      status: WithdrawalStatus.PROCESSING,
-    });
-    prisma.withdrawal.update.mockResolvedValue({ id: 'w1', status: WithdrawalStatus.PAID });
+    prisma.withdrawal.findUnique
+      .mockResolvedValueOnce({ id: 'w1', status: WithdrawalStatus.PROCESSING })
+      .mockResolvedValueOnce({ id: 'w1', status: WithdrawalStatus.PAID });
+    prisma.withdrawal.updateMany.mockResolvedValue({ count: 1 });
 
     const result = await service.markPaid('w1');
-    expect(result.status).toBe(WithdrawalStatus.PAID);
+    expect(result?.status).toBe(WithdrawalStatus.PAID);
   });
 
   it('refunds reserved funds when a payout fails', async () => {

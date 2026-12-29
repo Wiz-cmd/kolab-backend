@@ -6,21 +6,21 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 @ApiTags('captcha')
 @Controller('captcha')
 export class CaptchaController {
-  constructor(private config: ConfigService) {}
+  constructor(private configService: ConfigService) {}
 
   @ApiOperation({ summary: 'Get CAPTCHA configuration for the client' })
   @Get('config')
   @UseGuards(JwtAuthGuard)
   config() {
-    const provider = this.config.get('CAPTCHA_PROVIDER') || 'none';
-    const enabled = this.config.get('CAPTCHA_ENABLED') === 'true' || provider !== 'none';
+    const provider = this.configService.get('CAPTCHA_PROVIDER') || 'none';
+    const enabled = this.configService.get('CAPTCHA_ENABLED') === 'true' || provider !== 'none';
     const siteKey =
       provider === 'recaptcha'
-        ? this.config.get('CAPTCHA_SITE_KEY')
+        ? this.configService.get('CAPTCHA_SITE_KEY')
         : provider === 'hcaptcha'
-          ? this.config.get('CAPTCHA_SITE_KEY')
+          ? this.configService.get('CAPTCHA_SITE_KEY')
           : provider === 'turnstile'
-            ? this.config.get('CAPTCHA_SITE_KEY')
+            ? this.configService.get('CAPTCHA_SITE_KEY')
             : '';
 
     return {

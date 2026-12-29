@@ -26,7 +26,7 @@ describe('UsersService.deleteMe', () => {
   it('throws when the account does not exist', async () => {
     const prisma = makePrisma();
     prisma.user.findUnique.mockResolvedValue(null);
-    const service = new UsersService(prisma, {} as any);
+    const service = new UsersService(prisma, {} as any, {} as any);
 
     await expect(service.deleteMe('missing')).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -34,7 +34,7 @@ describe('UsersService.deleteMe', () => {
   it('removes personal data and anonymises the account', async () => {
     const prisma = makePrisma();
     prisma.user.findUnique.mockResolvedValue({ id: 'u1', email: 'me@example.com' });
-    const service = new UsersService(prisma, {} as any);
+    const service = new UsersService(prisma, {} as any, {} as any);
 
     await expect(service.deleteMe('u1')).resolves.toEqual({ deleted: true });
 

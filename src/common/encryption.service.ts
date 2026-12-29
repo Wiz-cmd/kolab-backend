@@ -53,7 +53,7 @@ export class EncryptionService implements OnModuleInit {
       }
 
       // Derive a 32-byte key from the master key using scrypt.
-      this.encryptionKey = await scryptAsync(rawKey, 'kolab-encryption-v1', 32);
+      this.encryptionKey = (await scryptAsync(rawKey, 'kolab-encryption-v1', 32)) as Buffer;
       this.initialized = true;
       this.logger.log('Field-level encryption initialised.');
     } catch (e: any) {
