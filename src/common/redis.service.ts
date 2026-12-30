@@ -9,7 +9,7 @@ import { createClient, RedisClientType } from 'redis';
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
-  private client: RedisClientType | null = null;
+  private _client: RedisClientType | null = null;
 
   constructor(private config: ConfigService) {}
 
@@ -21,28 +21,30 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       );
       return;
     }
-    this.client = createClient({ url });
-    this.client.on('error', (e) => this.logger.error(`Redis error: ${e.message}`));
-    await this.client.connect();
+    this._client = createClient({ url });
+    this._client.on('error', (e) => this.logger.error(`Redis error: ${e.message}`));
+    await this._client.connect();
     this.logger.log('Redis connected');
   }
 
   async onModuleDestroy() {
-    await this.client?.quit();
+    await this._client?.quit();
   }
 
+  /** Raw client for advanced operations (e.g. rate limiter). Throws if unavailable. */
   get client(): RedisClientType {
-    if (!this.client) throw new Error('Redis not initialized');
-    return this.client;
+    if (!this._client) throw new Error('Redis not initialized');
+    return this._client;
   }
 
   isAvailable(): boolean {
-    return this.client !== null && this.client.isOpen;
+    return this._client !== null && this._client.isOpen;
   }
 
   async incr(key: string, ttlSeconds: number): Promise<number> {
+    const c = this.client;
     const keyWithPrefix = `kolab:${key}`;
-    const multi = this.client.multi();
+    const multi = c.multi();
     multi.incr(keyWithPrefix);
     multi.expire(keyWithPrefix, ttlSeconds);
     const results = await multi.exec();
@@ -54,10 +56,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
+    const c = this.client;
     if (ttlSeconds) {
-      await this.client.setEx(`kolab:${key}`, ttlSeconds, value);
+      await c.setEx(`kolab:${key}`, ttlSeconds, value);
     } else {
-      await this.client.set(`kolab:${key}`, value);
+      await c.set(`kolab:${key}`, value);
     }
   }
 
@@ -66,9 +69,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async delPattern(pattern: string): Promise<void> {
-    const keys = await this.client.keys(`kolab:${pattern}*`);
+    const c = this.client;
+    const keys = await c.keys(`kolab:${pattern}*`);
     if (keys.length > 0) {
-      await this.client.del(keys);
+      await c.del(keys);
     }
   }
 }

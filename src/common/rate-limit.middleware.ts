@@ -198,9 +198,10 @@ export class RateLimitMiddleware implements NestMiddleware, OnModuleInit {
       const windowKey = `ratelimit:${key}:${Math.floor(now / windowMs)}`;
       const resetAt = (Math.floor(now / windowMs) + 1) * windowMs;
 
-      const current = await this.redis.client.incr(windowKey);
+      const client = this.redis.client;
+      const current = await client.incr(windowKey);
       if (current === 1) {
-        await this.redis.client.expire(windowKey, Math.ceil(windowMs / 1000));
+        await client.expire(windowKey, Math.ceil(windowMs / 1000));
       }
 
       const remaining = Math.max(0, max - current);
