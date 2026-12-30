@@ -89,6 +89,15 @@ async function bootstrap() {
     immutable: false,
   });
 
+  // Bundled curated demo photography (68 real JPEGs), served for seeded content.
+  app.useStaticAssets(join(process.cwd(), 'assets', 'demo'), {
+    prefix: '/demo/',
+    index: false,
+    fallthrough: true,
+    maxAge: prod ? '7d' : 0,
+    immutable: false,
+  });
+
   // Graceful shutdown so in-flight DB writes finish on SIGTERM.
   app.enableShutdownHooks();
 
