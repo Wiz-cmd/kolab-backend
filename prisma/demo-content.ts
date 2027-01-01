@@ -971,18 +971,18 @@ export const DEMO_HOTSPOTS: DemoHotspot[] = [
 ];
 
 export const DEMO_DEALS: DemoDeal[] = [
-  { id: "demo-d-1", brandId: "demo-u-42", creatorId: "demo-u-1", brand: "Cape Town Apparel", campaign: "Summer '27 Lookbook — Cape Town", amount: 6500.0, status: "ACCEPTED", paymentStatus: "PENDING" },
-  { id: "demo-d-2", brandId: "demo-u-43", creatorId: "demo-u-2", brand: "Kgomotso Studio", campaign: "Soweto Streetwear Drop Vol. 4", amount: 12000.0, status: "IN_PROGRESS", paymentStatus: "PENDING" },
-  { id: "demo-d-3", brandId: "demo-u-42", creatorId: "demo-u-3", brand: "Mzansi Brew Co.", campaign: "Golden Hour Amapiano Sessions", amount: 8400.0, status: "IN_PROGRESS", paymentStatus: "HELD_IN_ESCROW" },
-  { id: "demo-d-4", brandId: "demo-u-43", creatorId: "demo-u-4", brand: "Aroma Skincare", campaign: "Glow Ritual Product Launch", amount: 4200.0, status: "ACCEPTED", paymentStatus: "PENDING" },
-  { id: "demo-d-5", brandId: "demo-u-42", creatorId: "demo-u-5", brand: "Joburg Food Week", campaign: "Chef Collab Reels Series", amount: 3800.0, status: "PENDING", paymentStatus: "PENDING" },
-  { id: "demo-d-6", brandId: "demo-u-43", creatorId: "demo-u-6", brand: "Nike SA (Agency)", campaign: "Run Club Campaign — Durban", amount: 15000.0, status: "COMPLETED", paymentStatus: "RELEASED" },
-  { id: "demo-d-7", brandId: "demo-u-42", creatorId: "demo-u-7", brand: "Woolworths Beauty", campaign: "Summer Beauty Edit", amount: 9600.0, status: "IN_PROGRESS", paymentStatus: "HELD_IN_ESCROW" },
-  { id: "demo-d-8", brandId: "demo-u-43", creatorId: "demo-u-8", brand: "Table Mountain Coffee", campaign: "Winelands Morning Reel", amount: 2900.0, status: "ACCEPTED", paymentStatus: "PENDING" },
-  { id: "demo-d-9", brandId: "demo-u-42", creatorId: "demo-u-9", brand: "Soweto Fashion Week", campaign: "Runway Backstage Access", amount: 7500.0, status: "IN_PROGRESS", paymentStatus: "PENDING" },
-  { id: "demo-d-10", brandId: "demo-u-43", creatorId: "demo-u-10", brand: "Vodacom Mzansi", campaign: "Creator Spotlight Series", amount: 18000.0, status: "COMPLETED", paymentStatus: "RELEASED" },
-  { id: "demo-d-11", brandId: "demo-u-42", creatorId: "demo-u-11", brand: "Local is Lekka", campaign: "Hidden Gems Travel Series", amount: 5200.0, status: "ACCEPTED", paymentStatus: "PENDING" },
-  { id: "demo-d-12", brandId: "demo-u-43", creatorId: "demo-u-12", brand: "Amplify Studios", campaign: "Amapiano Visualizer Shoot", amount: 11000.0, status: "IN_PROGRESS", paymentStatus: "HELD_IN_ESCROW" },
+  { id: "demo-d-1", brandId: "demo-u-43", creatorId: "demo-u-1", brand: "Cape Town Apparel", campaign: "Summer '27 Lookbook — Cape Town", amount: 6500.0, status: "ACCEPTED", paymentStatus: "PENDING" },
+  { id: "demo-d-2", brandId: "demo-u-44", creatorId: "demo-u-2", brand: "Kgomotso Studio", campaign: "Soweto Streetwear Drop Vol. 4", amount: 12000.0, status: "IN_PROGRESS", paymentStatus: "PENDING" },
+  { id: "demo-d-3", brandId: "demo-u-43", creatorId: "demo-u-3", brand: "Mzansi Brew Co.", campaign: "Golden Hour Amapiano Sessions", amount: 8400.0, status: "IN_PROGRESS", paymentStatus: "HELD_IN_ESCROW" },
+  { id: "demo-d-4", brandId: "demo-u-44", creatorId: "demo-u-4", brand: "Aroma Skincare", campaign: "Glow Ritual Product Launch", amount: 4200.0, status: "ACCEPTED", paymentStatus: "PENDING" },
+  { id: "demo-d-5", brandId: "demo-u-43", creatorId: "demo-u-5", brand: "Joburg Food Week", campaign: "Chef Collab Reels Series", amount: 3800.0, status: "PENDING", paymentStatus: "PENDING" },
+  { id: "demo-d-6", brandId: "demo-u-44", creatorId: "demo-u-6", brand: "Nike SA (Agency)", campaign: "Run Club Campaign — Durban", amount: 15000.0, status: "COMPLETED", paymentStatus: "RELEASED" },
+  { id: "demo-d-7", brandId: "demo-u-43", creatorId: "demo-u-7", brand: "Woolworths Beauty", campaign: "Summer Beauty Edit", amount: 9600.0, status: "IN_PROGRESS", paymentStatus: "HELD_IN_ESCROW" },
+  { id: "demo-d-8", brandId: "demo-u-44", creatorId: "demo-u-8", brand: "Table Mountain Coffee", campaign: "Winelands Morning Reel", amount: 2900.0, status: "ACCEPTED", paymentStatus: "PENDING" },
+  { id: "demo-d-9", brandId: "demo-u-43", creatorId: "demo-u-9", brand: "Soweto Fashion Week", campaign: "Runway Backstage Access", amount: 7500.0, status: "IN_PROGRESS", paymentStatus: "PENDING" },
+  { id: "demo-d-10", brandId: "demo-u-44", creatorId: "demo-u-10", brand: "Vodacom Mzansi", campaign: "Creator Spotlight Series", amount: 18000.0, status: "COMPLETED", paymentStatus: "RELEASED" },
+  { id: "demo-d-11", brandId: "demo-u-43", creatorId: "demo-u-11", brand: "Local is Lekka", campaign: "Hidden Gems Travel Series", amount: 5200.0, status: "ACCEPTED", paymentStatus: "PENDING" },
+  { id: "demo-d-12", brandId: "demo-u-44", creatorId: "demo-u-12", brand: "Amplify Studios", campaign: "Amapiano Visualizer Shoot", amount: 11000.0, status: "IN_PROGRESS", paymentStatus: "HELD_IN_ESCROW" },
 ];
 
 export const DEMO_CHATS: Record<string, string[]> = {

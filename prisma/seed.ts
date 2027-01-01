@@ -108,9 +108,10 @@ async function main() {
     });
     for (let k = 0; k < 4; k++) {
       const pi = `demo-pi-${u.id}-${k + 1}`;
+      const demoNum = (((u.id.charCodeAt(u.id.length - 1) || 1) * 3 + k * 7) % 48) + 1;
       await prisma.portfolioItem.upsert({
         where: { id: pi },
-        create: { id: pi, userId: u.id, imageUrl: `/demo/demo_${(((u.id.charCodeAt(u.id.length - 1) || 1) * 3 + k * 7) % 48) + 1:02d}.jpg` },
+        create: { id: pi, userId: u.id, imageUrl: `/demo/demo_${String(demoNum).padStart(2, '0')}.jpg` },
         update: {},
       });
     }
